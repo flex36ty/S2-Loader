@@ -25,8 +25,23 @@ typedef int32_t s32;
 #else
 #define NX2_TOOL "nx-relink"
 #endif
+// (S2 Loader and what it starts keep everything here: asked for, 2026-12-01. Before, /switch/nuplauncher/data, and before that /nx2-relink and
+// /switch/nx2-relink: those are only read, runtime/datamove.h.)
+#define NX2_DATA_PATH "/switch/s2loader/data"
+#define NX2_DATA "sdmc:" NX2_DATA_PATH
+#define NX2_SETTINGS NX2_DATA "/settings"
+#define NX2_LOGS_PATH "/switch/s2loader/logs"  // (each game's logs, crash reports and the like, in a folder of its name: runtime/gamefolder.h)
+#define NX2_LOGS "sdmc:" NX2_LOGS_PATH
+#ifdef NX2_HOME_DIR          // (a launcher's game: its own folder, not a port's)
+#define NX2_HOME NX2_HOME_DIR
+#else
 #define NX2_HOME "/" NX2_TOOL "/" NX2_NAME  // (as the file system service is given it)
-#define NX2_DIR "sdmc:" NX2_HOME "/"
+#endif
+#define NX2_DIR "sdmc:" NX2_HOME "/"  // (as it was built: a game S2 Loader starts is told its folders as it is started, so ask these)
+// <the game's folder>/name and <its log folder>/name. Each answer is one of a ring of 64: used at once, not kept. No C library in them.
+const char *nx2_at(const char *name);
+const char *nx2_log_at(const char *name);
+const char *nx2_home(void);  // the game's folder, "sdmc:/...", with no / at its end
 
 // One module of the game. Addresses are the module's own (0 = its first byte of code) unless they are pointers. Code and read-only
 // data are at text, as they were; data and bss, which followed them at data_off, are at data.
@@ -47,9 +62,14 @@ typedef struct {
     const u32 *svcs;
     u32 nsvcs;
 } Nx2Image;
+#ifdef NX2_BUILT_NUP
+extern Nx2Image nx2_images[];
+extern unsigned nx2_module_count;
+#else
 extern const Nx2Image nx2_images[];
-extern const int nx2_whole;  // 1: the modules are kept whole, and text and data above are set when they are mapped
 extern const unsigned nx2_module_count;
+#endif
+extern const int nx2_whole;  // 1: the modules are kept whole, and text and data above are set when they are mapped
 
 static inline u8 *nx2_host(const Nx2Module *m, u64 a) { return a < m->data_off ? m->text + a : m->data + (a - m->data_off); }
 
@@ -62,6 +82,12 @@ int nx2_where(u64 host, const char **module, u64 *offset);  // which module an a
 // svc.c: every system call of the game's comes here first (svc_entry.s). regs: x0-x7 in and out. 1: answered here; 0: the real one runs.
 int nx2_svc(u64 *regs, u32 number);
 void nx2_svc_verbose(int on);  // 1: every call logged (a budget of them)
+#ifdef NX2_BUILT_NUP
+bool nx2_trace_main_wait(const void *thread_tls);
+#endif
+#ifdef __SWITCH2__
+void nx2_graphics_trace(bool enable); // Record the first IPC calls made during native graphics startup.
+#endif
 void nx2_heap_set(void *base, u64 size);  // the block SetHeapSize hands the game
 // ro.c: the modules a Switch 2 game loads as it runs (nn::ro), through kaiHEN's loader service
 void nx2_ro_start(void);
@@ -72,6 +98,7 @@ void nx2_crash_now(const char *why);  // the same, written before it returns (a 
 void nx2_closing(void);           // the user is closing the game: not a run that ended badly
 void nx2_log_end(void);           // the program returns to where it was started from
 void nx2_heap_live(u64 base, u64 host, u64 most);  // (a Switch 2 game's: no block; the kernel's heap grows after the host's part)
+u64 nx2_heap_limit(void);
 
 // gl2.c (Switch 2): the game's imports that go to the host's OpenGL, or nowhere, in place of the SDK's graphics driver
 void *nx2_override(const char *name);  // what an import of this name is bound to, or null: the modules' own
@@ -90,6 +117,7 @@ typedef struct {
 } Nx2Menu;
 void nx2_menu_begin(void);
 void nx2_menu_draw(const Nx2Menu *m);
+void nx2_menu_row(int flag, int k, const char *text);  // a row over it, for a list (launcher.c)
 void nx2_menu_end(void);
 void nx2_menu_quit(void);  // the system asked to close the program (it does so itself, with no error shown)
 void nx2_menu_save(int res_h);
@@ -100,7 +128,7 @@ extern u32 nx2_audio_master;  // a session of the Switch 2's audio output manage
 void nx2_host_capture(void);          // on the main thread, before the game has it
 
 // rom.c: the game's files (RomFS), served from <folder>/romfs.bin in place of the ones the system would give
-void nx2_rom_open(void);
+int nx2_rom_open(void);
 int nx2_rom_ipc(u8 *message);  // a message to the file system service: 1 if answered here
 int nx2_aoc_ipc(u8 *message);  // a message to the add-on content service: 1 if answered here
 void nx2_save_open(void);      // the game's saved data: a folder of the card (<folder>/save)
@@ -128,6 +156,7 @@ extern int nx2_nvnlock;  // the watched calls of the game's graphics driver, one
 extern int nx2_pin;      // each of the game's threads stays on one core for good (<folder>/pin)
 extern int nx2_ipclog;   // every message to a service is logged, with no budget (<folder>/ipclog)
 extern int nx2_onecore;  // the game's threads stay on the system's default core (<folder>/onecore)
+u32 nx2_log_writer_handle(void);  // the writer thread's handle: waited on, it is never signalled while the program runs
 void nx2_log_flush(void);  // to the card now (the port's own threads only: it uses the C library)
 void nx2_exit(void) __attribute__((noreturn));  // the log written out, then the process ends
 

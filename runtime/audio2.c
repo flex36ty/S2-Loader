@@ -29,7 +29,7 @@ static struct {
 static void (*signal_event)(void *);
 
 static void lock(void) {
-    while (__atomic_exchange_n(&out.lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(0);
+    while (__atomic_exchange_n(&out.lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(2000);
 }
 static void unlock(void) { __atomic_store_n(&out.lock, 0, __ATOMIC_RELEASE); }
 

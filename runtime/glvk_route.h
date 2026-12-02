@@ -5,6 +5,10 @@ void vk_glActiveTexture(GLenum texture);
 #define glActiveTexture(...) (nx2_vulkan ? vk_glActiveTexture(__VA_ARGS__) : glActiveTexture(__VA_ARGS__))
 void vk_glAttachShader(GLuint program, GLuint shader);
 #define glAttachShader(...) (nx2_vulkan ? vk_glAttachShader(__VA_ARGS__) : glAttachShader(__VA_ARGS__))
+void vk_glBeginQuery(GLenum target, GLuint id);
+#define glBeginQuery(...) (nx2_vulkan ? vk_glBeginQuery(__VA_ARGS__) : glBeginQuery(__VA_ARGS__))
+void vk_glBeginTransformFeedback(GLenum primitiveMode);
+#define glBeginTransformFeedback(...) (nx2_vulkan ? vk_glBeginTransformFeedback(__VA_ARGS__) : glBeginTransformFeedback(__VA_ARGS__))
 void vk_glBindBuffer(GLenum target, GLuint buffer);
 #define glBindBuffer(...) (nx2_vulkan ? vk_glBindBuffer(__VA_ARGS__) : glBindBuffer(__VA_ARGS__))
 void vk_glBindBufferBase(GLenum target, GLuint index, GLuint buffer);
@@ -13,6 +17,8 @@ void vk_glBindBufferRange(GLenum target, GLuint index, GLuint buffer, GLintptr o
 #define glBindBufferRange(...) (nx2_vulkan ? vk_glBindBufferRange(__VA_ARGS__) : glBindBufferRange(__VA_ARGS__))
 void vk_glBindFramebuffer(GLenum target, GLuint framebuffer);
 #define glBindFramebuffer(...) (nx2_vulkan ? vk_glBindFramebuffer(__VA_ARGS__) : glBindFramebuffer(__VA_ARGS__))
+void vk_glBindImageTexture(GLuint unit, GLuint texture, GLint level, GLboolean layered, GLint layer, GLenum access, GLenum format);
+#define glBindImageTexture(...) (nx2_vulkan ? vk_glBindImageTexture(__VA_ARGS__) : glBindImageTexture(__VA_ARGS__))
 void vk_glBindSampler(GLuint unit, GLuint sampler);
 #define glBindSampler(...) (nx2_vulkan ? vk_glBindSampler(__VA_ARGS__) : glBindSampler(__VA_ARGS__))
 void vk_glBindTexture(GLenum target, GLuint texture);
@@ -37,6 +43,10 @@ void vk_glClearBufferfv(GLenum buffer, GLint drawbuffer, const GLfloat *value);
 #define glClearBufferfv(...) (nx2_vulkan ? vk_glClearBufferfv(__VA_ARGS__) : glClearBufferfv(__VA_ARGS__))
 void vk_glClearBufferiv(GLenum buffer, GLint drawbuffer, const GLint *value);
 #define glClearBufferiv(...) (nx2_vulkan ? vk_glClearBufferiv(__VA_ARGS__) : glClearBufferiv(__VA_ARGS__))
+GLenum vk_glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout);
+#define glClientWaitSync(...) (nx2_vulkan ? vk_glClientWaitSync(__VA_ARGS__) : glClientWaitSync(__VA_ARGS__))
+void vk_glColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha);
+#define glColorMask(...) (nx2_vulkan ? vk_glColorMask(__VA_ARGS__) : glColorMask(__VA_ARGS__))
 void vk_glColorMaski(GLuint index, GLboolean r, GLboolean g, GLboolean b, GLboolean a);
 #define glColorMaski(...) (nx2_vulkan ? vk_glColorMaski(__VA_ARGS__) : glColorMaski(__VA_ARGS__))
 void vk_glCompileShader(GLuint shader);
@@ -45,6 +55,8 @@ void vk_glCompressedTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLi
 #define glCompressedTexSubImage2D(...) (nx2_vulkan ? vk_glCompressedTexSubImage2D(__VA_ARGS__) : glCompressedTexSubImage2D(__VA_ARGS__))
 void vk_glCompressedTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const void *data);
 #define glCompressedTexSubImage3D(...) (nx2_vulkan ? vk_glCompressedTexSubImage3D(__VA_ARGS__) : glCompressedTexSubImage3D(__VA_ARGS__))
+void vk_glCopyBufferSubData(GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size);
+#define glCopyBufferSubData(...) (nx2_vulkan ? vk_glCopyBufferSubData(__VA_ARGS__) : glCopyBufferSubData(__VA_ARGS__))
 void vk_glCopyImageSubData(GLuint srcName, GLenum srcTarget, GLint srcLevel, GLint srcX, GLint srcY, GLint srcZ, GLuint dstName, GLenum dstTarget, GLint dstLevel, GLint dstX, GLint dstY, GLint dstZ, GLsizei srcWidth, GLsizei srcHeight, GLsizei srcDepth);
 #define glCopyImageSubData(...) (nx2_vulkan ? vk_glCopyImageSubData(__VA_ARGS__) : glCopyImageSubData(__VA_ARGS__))
 GLuint vk_glCreateProgram(void);
@@ -61,6 +73,8 @@ void vk_glDeleteProgram(GLuint program);
 #define glDeleteProgram(...) (nx2_vulkan ? vk_glDeleteProgram(__VA_ARGS__) : glDeleteProgram(__VA_ARGS__))
 void vk_glDeleteShader(GLuint shader);
 #define glDeleteShader(...) (nx2_vulkan ? vk_glDeleteShader(__VA_ARGS__) : glDeleteShader(__VA_ARGS__))
+void vk_glDeleteSync(GLsync sync);
+#define glDeleteSync(...) (nx2_vulkan ? vk_glDeleteSync(__VA_ARGS__) : glDeleteSync(__VA_ARGS__))
 void vk_glDeleteTextures(GLsizei n, const GLuint *textures);
 #define glDeleteTextures(...) (nx2_vulkan ? vk_glDeleteTextures(__VA_ARGS__) : glDeleteTextures(__VA_ARGS__))
 void vk_glDepthFunc(GLenum func);
@@ -75,6 +89,10 @@ void vk_glDisableVertexAttribArray(GLuint index);
 #define glDisableVertexAttribArray(...) (nx2_vulkan ? vk_glDisableVertexAttribArray(__VA_ARGS__) : glDisableVertexAttribArray(__VA_ARGS__))
 void vk_glDisablei(GLenum target, GLuint index);
 #define glDisablei(...) (nx2_vulkan ? vk_glDisablei(__VA_ARGS__) : glDisablei(__VA_ARGS__))
+void vk_glDispatchCompute(GLuint num_groups_x, GLuint num_groups_y, GLuint num_groups_z);
+#define glDispatchCompute(...) (nx2_vulkan ? vk_glDispatchCompute(__VA_ARGS__) : glDispatchCompute(__VA_ARGS__))
+void vk_glDrawArrays(GLenum mode, GLint first, GLsizei count);
+#define glDrawArrays(...) (nx2_vulkan ? vk_glDrawArrays(__VA_ARGS__) : glDrawArrays(__VA_ARGS__))
 void vk_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei instancecount);
 #define glDrawArraysInstanced(...) (nx2_vulkan ? vk_glDrawArraysInstanced(__VA_ARGS__) : glDrawArraysInstanced(__VA_ARGS__))
 void vk_glDrawBuffers(GLsizei n, const GLenum *bufs);
@@ -91,6 +109,16 @@ void vk_glEnableVertexAttribArray(GLuint index);
 #define glEnableVertexAttribArray(...) (nx2_vulkan ? vk_glEnableVertexAttribArray(__VA_ARGS__) : glEnableVertexAttribArray(__VA_ARGS__))
 void vk_glEnablei(GLenum target, GLuint index);
 #define glEnablei(...) (nx2_vulkan ? vk_glEnablei(__VA_ARGS__) : glEnablei(__VA_ARGS__))
+void vk_glEndQuery(GLenum target);
+#define glEndQuery(...) (nx2_vulkan ? vk_glEndQuery(__VA_ARGS__) : glEndQuery(__VA_ARGS__))
+void vk_glEndTransformFeedback(void);
+#define glEndTransformFeedback(...) (nx2_vulkan ? vk_glEndTransformFeedback(__VA_ARGS__) : glEndTransformFeedback(__VA_ARGS__))
+GLsync vk_glFenceSync(GLenum condition, GLbitfield flags);
+#define glFenceSync(...) (nx2_vulkan ? vk_glFenceSync(__VA_ARGS__) : glFenceSync(__VA_ARGS__))
+void vk_glFinish(void);
+#define glFinish(...) (nx2_vulkan ? vk_glFinish(__VA_ARGS__) : glFinish(__VA_ARGS__))
+void vk_glFlush(void);
+#define glFlush(...) (nx2_vulkan ? vk_glFlush(__VA_ARGS__) : glFlush(__VA_ARGS__))
 void vk_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level);
 #define glFramebufferTexture2D(...) (nx2_vulkan ? vk_glFramebufferTexture2D(__VA_ARGS__) : glFramebufferTexture2D(__VA_ARGS__))
 void vk_glFramebufferTextureLayer(GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer);
@@ -101,22 +129,32 @@ void vk_glGenBuffers(GLsizei n, GLuint *buffers);
 #define glGenBuffers(...) (nx2_vulkan ? vk_glGenBuffers(__VA_ARGS__) : glGenBuffers(__VA_ARGS__))
 void vk_glGenFramebuffers(GLsizei n, GLuint *framebuffers);
 #define glGenFramebuffers(...) (nx2_vulkan ? vk_glGenFramebuffers(__VA_ARGS__) : glGenFramebuffers(__VA_ARGS__))
+void vk_glGenQueries(GLsizei n, GLuint *ids);
+#define glGenQueries(...) (nx2_vulkan ? vk_glGenQueries(__VA_ARGS__) : glGenQueries(__VA_ARGS__))
 void vk_glGenSamplers(GLsizei count, GLuint *samplers);
 #define glGenSamplers(...) (nx2_vulkan ? vk_glGenSamplers(__VA_ARGS__) : glGenSamplers(__VA_ARGS__))
 void vk_glGenTextures(GLsizei n, GLuint *textures);
 #define glGenTextures(...) (nx2_vulkan ? vk_glGenTextures(__VA_ARGS__) : glGenTextures(__VA_ARGS__))
 void vk_glGenVertexArrays(GLsizei n, GLuint *arrays);
 #define glGenVertexArrays(...) (nx2_vulkan ? vk_glGenVertexArrays(__VA_ARGS__) : glGenVertexArrays(__VA_ARGS__))
+void vk_glGetActiveUniform(GLuint program, GLuint index, GLsizei bufSize, GLsizei *length, GLint *size, GLenum *type, GLchar *name);
+#define glGetActiveUniform(...) (nx2_vulkan ? vk_glGetActiveUniform(__VA_ARGS__) : glGetActiveUniform(__VA_ARGS__))
 void vk_glGetActiveUniformBlockName(GLuint program, GLuint uniformBlockIndex, GLsizei bufSize, GLsizei *length, GLchar *uniformBlockName);
 #define glGetActiveUniformBlockName(...) (nx2_vulkan ? vk_glGetActiveUniformBlockName(__VA_ARGS__) : glGetActiveUniformBlockName(__VA_ARGS__))
 void vk_glGetActiveUniformBlockiv(GLuint program, GLuint uniformBlockIndex, GLenum pname, GLint *params);
 #define glGetActiveUniformBlockiv(...) (nx2_vulkan ? vk_glGetActiveUniformBlockiv(__VA_ARGS__) : glGetActiveUniformBlockiv(__VA_ARGS__))
 void vk_glGetActiveUniformsiv(GLuint program, GLsizei uniformCount, const GLuint *uniformIndices, GLenum pname, GLint *params);
 #define glGetActiveUniformsiv(...) (nx2_vulkan ? vk_glGetActiveUniformsiv(__VA_ARGS__) : glGetActiveUniformsiv(__VA_ARGS__))
+void vk_glGetAttachedShaders(GLuint program, GLsizei maxCount, GLsizei *count, GLuint *shaders);
+#define glGetAttachedShaders(...) (nx2_vulkan ? vk_glGetAttachedShaders(__VA_ARGS__) : glGetAttachedShaders(__VA_ARGS__))
 void vk_glGetBooleanv(GLenum pname, GLboolean *data);
 #define glGetBooleanv(...) (nx2_vulkan ? vk_glGetBooleanv(__VA_ARGS__) : glGetBooleanv(__VA_ARGS__))
+void vk_glGetBufferParameteriv(GLenum target, GLenum pname, GLint *params);
+#define glGetBufferParameteriv(...) (nx2_vulkan ? vk_glGetBufferParameteriv(__VA_ARGS__) : glGetBufferParameteriv(__VA_ARGS__))
 GLenum vk_glGetError(void);
 #define glGetError(...) (nx2_vulkan ? vk_glGetError(__VA_ARGS__) : glGetError(__VA_ARGS__))
+void vk_glGetFloatv(GLenum pname, GLfloat *data);
+#define glGetFloatv(...) (nx2_vulkan ? vk_glGetFloatv(__VA_ARGS__) : glGetFloatv(__VA_ARGS__))
 void vk_glGetIntegerv(GLenum pname, GLint *data);
 #define glGetIntegerv(...) (nx2_vulkan ? vk_glGetIntegerv(__VA_ARGS__) : glGetIntegerv(__VA_ARGS__))
 void vk_glGetProgramInfoLog(GLuint program, GLsizei bufSize, GLsizei *length, GLchar *infoLog);
@@ -125,20 +163,32 @@ void vk_glGetProgramInterfaceiv(GLuint program, GLenum programInterface, GLenum 
 #define glGetProgramInterfaceiv(...) (nx2_vulkan ? vk_glGetProgramInterfaceiv(__VA_ARGS__) : glGetProgramInterfaceiv(__VA_ARGS__))
 void vk_glGetProgramiv(GLuint program, GLenum pname, GLint *params);
 #define glGetProgramiv(...) (nx2_vulkan ? vk_glGetProgramiv(__VA_ARGS__) : glGetProgramiv(__VA_ARGS__))
+void vk_glGetQueryObjectuiv(GLuint id, GLenum pname, GLuint *params);
+#define glGetQueryObjectuiv(...) (nx2_vulkan ? vk_glGetQueryObjectuiv(__VA_ARGS__) : glGetQueryObjectuiv(__VA_ARGS__))
 void vk_glGetShaderInfoLog(GLuint shader, GLsizei bufSize, GLsizei *length, GLchar *infoLog);
 #define glGetShaderInfoLog(...) (nx2_vulkan ? vk_glGetShaderInfoLog(__VA_ARGS__) : glGetShaderInfoLog(__VA_ARGS__))
+void vk_glGetShaderSource(GLuint shader, GLsizei bufSize, GLsizei *length, GLchar *source);
+#define glGetShaderSource(...) (nx2_vulkan ? vk_glGetShaderSource(__VA_ARGS__) : glGetShaderSource(__VA_ARGS__))
 void vk_glGetShaderiv(GLuint shader, GLenum pname, GLint *params);
 #define glGetShaderiv(...) (nx2_vulkan ? vk_glGetShaderiv(__VA_ARGS__) : glGetShaderiv(__VA_ARGS__))
 const GLubyte * vk_glGetString(GLenum name);
 #define glGetString(...) (nx2_vulkan ? vk_glGetString(__VA_ARGS__) : glGetString(__VA_ARGS__))
+void vk_glGetSynciv(GLsync sync, GLenum pname, GLsizei bufSize, GLsizei *length, GLint *values);
+#define glGetSynciv(...) (nx2_vulkan ? vk_glGetSynciv(__VA_ARGS__) : glGetSynciv(__VA_ARGS__))
 void vk_glGetUniformIndices(GLuint program, GLsizei uniformCount, const GLchar *const*uniformNames, GLuint *uniformIndices);
 #define glGetUniformIndices(...) (nx2_vulkan ? vk_glGetUniformIndices(__VA_ARGS__) : glGetUniformIndices(__VA_ARGS__))
 GLint vk_glGetUniformLocation(GLuint program, const GLchar *name);
 #define glGetUniformLocation(...) (nx2_vulkan ? vk_glGetUniformLocation(__VA_ARGS__) : glGetUniformLocation(__VA_ARGS__))
 GLboolean vk_glIsEnabled(GLenum cap);
 #define glIsEnabled(...) (nx2_vulkan ? vk_glIsEnabled(__VA_ARGS__) : glIsEnabled(__VA_ARGS__))
+GLboolean vk_glIsProgram(GLuint program);
+#define glIsProgram(...) (nx2_vulkan ? vk_glIsProgram(__VA_ARGS__) : glIsProgram(__VA_ARGS__))
 void vk_glLinkProgram(GLuint program);
 #define glLinkProgram(...) (nx2_vulkan ? vk_glLinkProgram(__VA_ARGS__) : glLinkProgram(__VA_ARGS__))
+void * vk_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access);
+#define glMapBufferRange(...) (nx2_vulkan ? vk_glMapBufferRange(__VA_ARGS__) : glMapBufferRange(__VA_ARGS__))
+void vk_glMemoryBarrier(GLbitfield barriers);
+#define glMemoryBarrier(...) (nx2_vulkan ? vk_glMemoryBarrier(__VA_ARGS__) : glMemoryBarrier(__VA_ARGS__))
 void vk_glPixelStorei(GLenum pname, GLint param);
 #define glPixelStorei(...) (nx2_vulkan ? vk_glPixelStorei(__VA_ARGS__) : glPixelStorei(__VA_ARGS__))
 void vk_glPolygonOffset(GLfloat factor, GLfloat units);
@@ -175,10 +225,16 @@ void vk_glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset
 #define glTexSubImage2D(...) (nx2_vulkan ? vk_glTexSubImage2D(__VA_ARGS__) : glTexSubImage2D(__VA_ARGS__))
 void vk_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *pixels);
 #define glTexSubImage3D(...) (nx2_vulkan ? vk_glTexSubImage3D(__VA_ARGS__) : glTexSubImage3D(__VA_ARGS__))
+void vk_glTransformFeedbackVaryings(GLuint program, GLsizei count, const GLchar *const*varyings, GLenum bufferMode);
+#define glTransformFeedbackVaryings(...) (nx2_vulkan ? vk_glTransformFeedbackVaryings(__VA_ARGS__) : glTransformFeedbackVaryings(__VA_ARGS__))
+void vk_glUniform1f(GLint location, GLfloat v0);
+#define glUniform1f(...) (nx2_vulkan ? vk_glUniform1f(__VA_ARGS__) : glUniform1f(__VA_ARGS__))
 void vk_glUniform1i(GLint location, GLint v0);
 #define glUniform1i(...) (nx2_vulkan ? vk_glUniform1i(__VA_ARGS__) : glUniform1i(__VA_ARGS__))
 void vk_glUniformBlockBinding(GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding);
 #define glUniformBlockBinding(...) (nx2_vulkan ? vk_glUniformBlockBinding(__VA_ARGS__) : glUniformBlockBinding(__VA_ARGS__))
+GLboolean vk_glUnmapBuffer(GLenum target);
+#define glUnmapBuffer(...) (nx2_vulkan ? vk_glUnmapBuffer(__VA_ARGS__) : glUnmapBuffer(__VA_ARGS__))
 void vk_glUseProgram(GLuint program);
 #define glUseProgram(...) (nx2_vulkan ? vk_glUseProgram(__VA_ARGS__) : glUseProgram(__VA_ARGS__))
 void vk_glVertexAttribDivisor(GLuint index, GLuint divisor);

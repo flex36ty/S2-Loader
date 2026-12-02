@@ -1,5 +1,20 @@
-build/
+# everything made by a build, logs and runs: not source
+build/*
+# (except S2 Loader's code around Eden's graphics core)
+!build/eden-glue/
+!build/eden-shim/
+!build/translator/
+build/translator/*
+!build/translator/CMakeLists.txt
+!build/translator/nx2_fit.cpp
+!build/translator/nx2_translate.cpp
+!build/translator/translate.cpp
+!build/translator/fit_test.cpp
+*.before-*
+*.bak
 out/
 games/
 *.keys
 __pycache__/
+# Nintendo's Switch 2 logo: not used since build 291, and not published
+runtime/switch2logo.h

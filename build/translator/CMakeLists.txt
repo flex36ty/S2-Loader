@@ -1,0 +1,12 @@
+
+cmake_minimum_required(VERSION 3.16)
+project(hades_glsl LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 23)
+file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS shader_recompiler/*.cpp)
+list(FILTER SHADER_SOURCES EXCLUDE REGEX "/backend/(spirv|glasm)/")
+add_library(fmt STATIC fmt/src/format.cc)
+target_include_directories(fmt PUBLIC fmt/include)
+add_executable(translate translate.cpp ${SHADER_SOURCES})
+target_include_directories(translate PRIVATE . boost)
+target_compile_options(translate PRIVATE -O1 -Wno-unknown-attributes -fbracket-depth=1024)
+target_link_libraries(translate PRIVATE fmt)

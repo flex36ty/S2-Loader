@@ -6,8 +6,16 @@
 // it can be in parts instead, <name>.romfs.00, .01, ..., all of one size but the last.)
 // On a game's thread: system calls and the host library's service calls only (they use the thread's message buffer, nothing else).
 #include <switch.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "nx2.h"
+#ifdef NX2_BUILT_NUP
+#include "nupbuilt.h"
+#include "nuprom.h"
+#include "nspread.h"
+static Nsp *nsp_rom;
+#endif
 
 #ifndef NX2_NAME
 #define NX2_NAME "game"
@@ -49,14 +57,45 @@ static void image_open(Image *im, char *path) {
     im->ok = im->parts > 0 && im->part_size > 0;
 }
 
-void nx2_rom_open(void) {
+int nx2_rom_open(void) {
+#ifdef NX2_BUILT_NUP
+    const char *path = (const char *)nx2_built_config.nup_path;
+    if (!memchr(path, 0, sizeof nx2_built_config.nup_path)) return -1;
+    if (nx2_built_config.nsp) {
+        NspInfo info;
+        const char *error = nsp_open(path, &nsp_rom, &info);
+        if (error) {
+            nx2_log("[rom] %s\n", error);
+            return -1;
+        }
+        if (memcmp(info.digest, (const u8 *)nx2_built_config.nsp_digest, sizeof info.digest)) {
+            nx2_log("[rom] The game backup changed since preparation. Open it again through S2 Loader.\n");
+            nsp_close(nsp_rom);
+            nsp_rom = NULL;
+            return -1;
+        }
+        info.rom_size = nsp_rom_size(nsp_rom);
+        if (!info.rom_size) {
+            nx2_log("[rom] The files of %s couldn't be gone through.\n", path);
+            nsp_close(nsp_rom);
+            nsp_rom = NULL;
+            return -1;
+        }
+        images[0].size = info.rom_size;
+        images[0].part_size = info.rom_size;
+        images[0].parts = 1;
+        nx2_log("[rom] %s-backed RomFS: %s (%u MiB)\n", info.loose_archives ? "NCA" : "NSP", path, info.rom_size >> 20);
+    } else if (!nup_rom_open(path, nx2_at(NX2_ROM_INDEX_PATH), nx2_built_config.title_id, &images[0].size)) return -1;
+    images[0].ok = 1;
+#else
     static char path[FS_MAX_PATH] = NX2_HOME "/romfs.bin";
     image_open(&images[0], path);
     if (images[0].ok) nx2_log("[rom] sdmc:%s: %u MB in %u file(s), the game's files\n", path, (u64)images[0].size >> 20, (u64)images[0].parts);
     else nx2_log("[rom] sdmc:%s isn't there: the game gets the files of the program this was started over\n", path);
+#endif
     for (u32 index = 1; index < ROM_IMAGES && image_count < ROM_IMAGES; index++) {
         static char aoc[FS_MAX_PATH];
-        const char *head = NX2_HOME "/aoc";
+        const char *head = nx2_at("aoc") + 5;  // (no "sdmc:")
         u32 n = 0;
         for (; head[n]; n++) aoc[n] = head[n];
         if (index >= 10) aoc[n++] = (char)('0' + index / 10);
@@ -69,10 +108,22 @@ void nx2_rom_open(void) {
         im->index = index, image_count++;
         nx2_log("[rom] sdmc:%s: %u KB, add-on content %u\n", aoc, (u64)im->size >> 10, (u64)index);
     }
+    return 0;
 }
 
+// (the last places the game asked for, and how much in all: for the screen shown as it loads, nvn2.c)
+uint64_t nx2_rom_seen_at[256];
+volatile uint32_t nx2_rom_seen_count;
+volatile u64 nx2_rom_total;
 // size bytes of an image at offset (in range), from the part or parts they are in
 static u32 rom_read(Image *im, u64 offset, u8 *to, u64 size, u64 *got) {
+    bool read_nsp = false;
+#ifdef NX2_BUILT_NUP
+    if (im == &images[0]) {
+        if (!nsp_rom) return nup_rom_read(offset, to, size, got);
+        read_nsp = true;
+    }
+#endif
     *got = 0;
     while (size) {
         const u64 part = offset / (u64)im->part_size, in = offset % (u64)im->part_size;
@@ -88,11 +139,17 @@ static u32 rom_read(Image *im, u64 offset, u8 *to, u64 size, u64 *got) {
         static u8 bounce[4 << 20] __attribute__((aligned(0x1000)));
         static u32 bounce_lock;
         u32 rc = 0;
-        if (nx2_bounce) {
+        if (nx2_bounce || read_nsp) {
             if (take > sizeof bounce) take = sizeof bounce;
-            while (__atomic_exchange_n(&bounce_lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(0);
-            rc = fsFileRead(&im->part[part], (s64)in, bounce, take, FsReadOption_None, &n);
-            for (u64 k = 0; k < n; k++) to[k] = bounce[k];
+            while (__atomic_exchange_n(&bounce_lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(20000);
+#ifdef NX2_BUILT_NUP
+            if (read_nsp) {
+                if (nsp_read_rom(nsp_rom, offset, bounce, take)) n = take;
+                else rc = 0x2EE202;
+            } else
+#endif
+                rc = fsFileRead(&im->part[part], (s64)in, bounce, take, FsReadOption_None, &n);
+            memcpy(to, bounce, n);
             __atomic_store_n(&bounce_lock, 0, __ATOMIC_RELEASE);
         } else {
             rc = fsFileRead(&im->part[part], (s64)in, to, take, FsReadOption_None, &n);
@@ -105,6 +162,17 @@ static u32 rom_read(Image *im, u64 offset, u8 *to, u64 size, u64 *got) {
     return 0;
 }
 
+// (the game's own files, for the port: all of size bytes, or 0)
+int nx2_rom_host_read(u64 at, void *to, u64 size) {
+    u8 *out = to;
+    while (size) {
+        u64 got = 0;
+        const u64 ask = size > 4u << 20 ? 4u << 20 : size;
+        if (!images[0].ok || rom_read(&images[0], at, out, ask, &got) || !got) return 0;
+        at += got, out += got, size -= got;
+    }
+    return 1;
+}
 static u32 rd32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
 static u64 rd64(const u8 *p) { return rd32(p) | (u64)rd32(p + 4) << 32; }
 static void wr32(u8 *p, u32 v) { p[0] = (u8)v, p[1] = (u8)(v >> 8), p[2] = (u8)(v >> 16), p[3] = (u8)(v >> 24); }
@@ -184,7 +252,13 @@ int nx2_rom_ipc(u8 *m) {
         u32 rc = 0;
         u64 got = 0;
         if (size > buf_size || offset > (u64)im->size || size > (u64)im->size - offset) rc = 0x2EE202;  // out of range (fs)
-        else if (size) rc = rom_read(im, offset, (u8 *)buf, size, &got);
+        else if (size) {
+            if (im == &images[0]) {
+                nx2_rom_seen_at[__atomic_load_n(&nx2_rom_seen_count, __ATOMIC_RELAXED) % 256] = offset;
+                __atomic_fetch_add(&nx2_rom_seen_count, 1, __ATOMIC_RELEASE), __atomic_fetch_add(&nx2_rom_total, size, __ATOMIC_RELAXED);
+            }
+            rc = rom_read(im, offset, (u8 *)buf, size, &got);
+        }
         if (rc || got != size || rom_logged < 12 || nx2_ipclog) {  // (<folder>/ipclog: every read)
             rom_logged++;
             // (with every read said, a sum of what arrived too: checked against the files on a computer, tools/bench/romsum.py)
@@ -193,12 +267,23 @@ int nx2_rom_ipc(u8 *m) {
                 for (u64 k = 0; k < got; k++) s1 += ((const u8 *)buf)[k], s2 += s1;
             nx2_log("[rom] read %x bytes at %x: %x, %x read, sum %x %x, to %x (the game's buffer: mode %u)\n", size, offset, (u64)rc, got, s1, s2, buf, (u64)buf_mode);
         }
+        if (!rc && !offset && got >= 0x50) {
+            static u32 said;
+            const u8 *h = (const u8 *)buf;
+            if (said++ < 2)
+                nx2_log("[rom] the header: its size %x; tables at %x (%x bytes), %x (%x), %x (%x), %x (%x); files' data at %x; the storage is %x bytes\n",
+                        rd64(h), rd64(h + 8), rd64(h + 16), rd64(h + 24), rd64(h + 32), rd64(h + 40), rd64(h + 48), rd64(h + 56), rd64(h + 64), rd64(h + 72), (u64)im->size);
+        }
         answer(m, rc ? rc : (got != size ? 0x2EE202 : 0), NULL, 0, 0);
         return 1;
     }
     if (cmd == 4) {  // GetSize
         u8 out[8];
         wr32(out, (u32)im->size), wr32(out + 4, (u32)((u64)im->size >> 32));
+        {
+            static u32 said;
+            if (said++ < 4) nx2_log("[rom] the SDK asks how big the storage is: told %x bytes\n", (u64)im->size);
+        }
         answer(m, 0, out, 8, 0);
         return 1;
     }
@@ -250,7 +335,18 @@ int nx2_aoc_ipc(u8 *m) {
 // log, 2026-11-22). So that request is sent as one for the card's file system instead, and every path the SDK then gives that file
 // system has the folder put before it. A request to it that can't be read here is refused, never passed on as it is: it would act on
 // the card's root.
-#define SAVE_DIR NX2_HOME "/save"
+// (its folder as the card's file system is given it, no "sdmc:"; made at the first ask, of the game's thread too: no C library)
+static char save_dir[FS_MAX_PATH];
+static const char *save_folder(void) {
+    if (!save_dir[0]) {
+        const char *f = nx2_at("save") + 5;
+        size_t n = 0;
+        while (f[n] && n < sizeof save_dir - 1) n++;
+        for (size_t k = n; k-- > 0;) save_dir[k] = f[k];  // (its first letter last: a thread that sees it sees the rest)
+    }
+    return save_dir;
+}
+#define SAVE_DIR save_folder()
 #define SAVE_OBJECTS 8
 static u32 save_objects[SAVE_OBJECTS];
 static u32 save_logged;
@@ -270,7 +366,7 @@ static u32 lent_lock;
 static Service *host_fs;  // the host's file system of the card, when it is an object of a domain (else null: the SDK's session is asked)
 
 static u32 lend(u32 real, int fs) {
-    while (__atomic_exchange_n(&lent_lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(0);
+    while (__atomic_exchange_n(&lent_lock, 1, __ATOMIC_ACQUIRE)) svcSleepThread(20000);
     u32 id = 0;
     for (u32 k = 0; k < LENT && !id; k++)
         if (!lent[k].real) lent[k].real = real, lent[k].fs = (u8)fs, id = LENT_OBJECT + k;
@@ -281,7 +377,8 @@ static u32 lend(u32 real, int fs) {
 void nx2_save_open(void) {
     FsFileSystem *sd = fsdevGetDeviceFileSystem("sdmc");
     if (!sd) return;
-    static const char up[FS_MAX_PATH] = NX2_HOME, dir[FS_MAX_PATH] = SAVE_DIR;
+    char up[FS_MAX_PATH], dir[FS_MAX_PATH];
+    snprintf(up, sizeof up, "%s", nx2_home() + 5), snprintf(dir, sizeof dir, "%s", SAVE_DIR);
     fsFsCreateDirectory(sd, up);
     const u32 rc = fsFsCreateDirectory(sd, dir);
     nx2_log("[save] the game's saved data is kept in sdmc:%s (made: %x)\n", dir, (u64)rc);

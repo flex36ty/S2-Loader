@@ -207,22 +207,29 @@ void nx2_menu_draw(const Nx2Menu *m) {
     text(120, 640, 28, "Arriba / Abajo: elegir     A: aceptar     B: volver al juego", 0.6f, 0.7f, 0.85f);
 }
 
+// a row of a list a launcher puts over the port's own menu (its title block stays: this list is the launcher's)
+void nx2_menu_row(int flag, int k, const char *line) {
+    const float y = 200 + (float)k * 60 * (scale > 0 ? 1 : 1);
+    if (k == k) rect(100, y - 8, 1180, 52, flag ? 0.20f : 0.13f, flag ? 0.45f : 0.22f, flag ? 0.85f : 0.40f, 1);
+    text(130, y, 34, line, 1, 1, 1);
+}
+
 // the resolution the game is given at its next start
 // the long log, on or off: the file that says so at each start (main.c), and from now on in this run too
 void nx2_menu_debug(int on) {
     int ok = 1;
     if (on) {
-        FILE *f = fopen(NX2_DIR "debug", "w");
+        FILE *f = fopen(nx2_at("debug"), "w");
         ok = f != NULL;
         if (f) fclose(f);
     } else {
-        remove(NX2_DIR "debug");
+        remove(nx2_at("debug"));
     }
     nx2_debug = on;
     nx2_log("[menu] the long log is turned %s (<folder>/debug %s)\n", on ? "on" : "off", !ok ? "couldn't be written" : on ? "written" : "removed");
 }
 void nx2_menu_save(int res_h) {
-    FILE *f = fopen(NX2_DIR "settings.cfg", "w");
+    FILE *f = fopen(nx2_at("settings.cfg"), "w");
     if (f) {
         fprintf(f, "res=%d\n", res_h);
         fclose(f);
@@ -231,7 +238,7 @@ void nx2_menu_save(int res_h) {
 }
 int nx2_menu_load(void) {
     int res = 1080;
-    FILE *f = fopen(NX2_DIR "settings.cfg", "r");
+    FILE *f = fopen(nx2_at("settings.cfg"), "r");
     if (f) {
         if (fscanf(f, "res=%d", &res) != 1 || (res != 720 && res != 1080)) res = 1080;
         fclose(f);

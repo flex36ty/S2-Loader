@@ -38,8 +38,31 @@ static void mark(u32 k, u32 n, u32 phase, u64 a, u64 b, u64 r) {
     nx2_nvn_ring[at] = (struct nx2_nvn_mark){.thread = tls, .a = a, .b = b, .r = r, .call = n, .what = (u16)k, .phase = (u16)phase};
 }
 
+// How long the game takes between two pictures, by the console's clock: the log has no time in it, and a game in slow motion
+// leaves nothing else to tell how slow (2026-11-26). Every 256 pictures: the mean, the shortest and the longest of them.
+static int present_k = -1, interval_k = -1, builder_interval_k = -1;
+static void present_time(u32 n) {
+    static u64 last, from, shortest = ~0ull, longest;
+    const u64 now = armGetSystemTick();
+    if (last) {
+        const u64 took = now - last;
+        if (took < shortest) shortest = took;
+        if (took > longest) longest = took;
+    }
+    if (!from) from = now;
+    last = now;
+    if (n % 256) return;
+    const u64 mean = armTicksToNs(now - from) / 256000;
+    nx2_log("[time] pictures %u to %u: %u.%u ms each (%u a second); the shortest %u us, the longest %u us\n", (u64)(n - 255), (u64)n, mean / 1000, mean % 1000 / 100,
+            mean ? 1000000 / mean : 0, armTicksToNs(shortest) / 1000, armTicksToNs(longest) / 1000);
+    from = now, shortest = ~0ull, longest = 0;
+}
+
 static u64 called(u32 k, u64 a, u64 b, u64 c, u64 d) {
     const u32 n = __atomic_add_fetch(&watched[k].calls, 1, __ATOMIC_RELAXED);
+    if ((int)k == present_k) present_time(n);
+    if ((int)k == interval_k || (int)k == builder_interval_k)
+        nx2_log("[time] %s: the game asks for a picture every %d refreshes of the screen\n", watched[k].name, (s64)(s32)b);
     mark(k, n, 0, a, b, 0);
     if (n <= 6 || (n & (n - 1)) == 0)
         nx2_log("[nvn] %s, call %u (%x, %x, %x, %x)%s\n", watched[k].name, (u64)n, a, b, c, d, watched[k].held ? ": not done (<folder>/nogpu)" : "");
@@ -85,7 +108,8 @@ static void *get_watched(void *device, const char *name) {
     if (!p || !(queue || window || made)) return p;
     const int work = !strcmp(name, "nvnQueueSubmitCommands") || !strcmp(name, "nvnQueuePresentTexture") || !strcmp(name, "nvnQueuePresentTextureSync") ||
                      !strcmp(name, "nvnQueueFlush") || !strcmp(name, "nvnQueueFinish") || !strcmp(name, "nvnQueueFenceSync") ||
-                     !strcmp(name, "nvnQueueInitialize") || !strcmp(name, "nvnWindowInitialize") || !strcmp(name, "nvnWindowAcquireTexture") || made;
+                     !strcmp(name, "nvnQueueInitialize") || !strcmp(name, "nvnWindowInitialize") || !strcmp(name, "nvnWindowAcquireTexture") ||
+                     !strcmp(name, "nvnWindowSetPresentInterval") || !strcmp(name, "nvnWindowBuilderSetPresentInterval") || made;
     static u32 said;
     if (!work) {
         if (said++ < 80) nx2_log("[nvn] the game asks for %s\n", name);
@@ -98,6 +122,9 @@ static void *get_watched(void *device, const char *name) {
     strncpy(watched[k].name, name, sizeof watched[k].name - 1);
     watched[k].real = (Fn4)p;
     watched[k].held = ((nogpu & 1) && !strcmp(name, "nvnQueueSubmitCommands")) || ((nogpu & 2) && !strncmp(name, "nvnQueuePresentTexture", 22));
+    if (!strcmp(name, "nvnQueuePresentTexture")) present_k = (int)k;
+    if (!strcmp(name, "nvnWindowSetPresentInterval")) interval_k = (int)k;
+    if (!strcmp(name, "nvnWindowBuilderSetPresentInterval")) builder_interval_k = (int)k;
     nx2_log("[nvn] the game asks for %s: watched%s\n", name, watched[k].held ? ", and not done (<folder>/nogpu)" : "");
     return (void *)entries[k];
 }
@@ -114,10 +141,42 @@ static void *loader_watched(const char *name) {
     return p;
 }
 
+// What the system tells the game of the screen and of how the console is being used: said, the first times, as the game
+// asks. The answers are the system's own, unchanged.
+#define REFRESH_NAME "_ZN2nn2vi30QueryDisplayCurrentRefreshRateEPNS0_11RefreshRateEPbPKNS0_7DisplayE"
+static u64 refresh_said(u64 a, u64 b, u64 c, u64 d) {
+    static Fn4 real;
+    static u32 said;
+    if (!real) real = (Fn4)nx2_symbol(REFRESH_NAME);
+    const u64 r = real(a, b, c, d);
+    if (said++ < 8) {
+        const u32 *rate = (const u32 *)a;
+        nx2_log("[time] the screen's refresh rate, as the system says it (result %x): words %x %x, the flag %u\n", r & 0xFFFFFFFF, rate ? (u64)rate[0] : 0,
+                rate ? (u64)rate[1] : 0, b ? (u64) * (const u8 *)b : 0);
+    }
+    return r;
+}
+static const char *const mode_names[] = {"_ZN2nn2oe16GetOperationModeEv", "_ZN2nn2oe18GetPerformanceModeEv", "_ZN2nn2oe23GetCurrentGraphicsScaleEv"};
+static u64 mode_said(u32 k) {
+    static Fn4 real[3];
+    static u32 said[3];
+    if (!real[k]) real[k] = (Fn4)nx2_symbol(mode_names[k]);
+    const u64 r = real[k](0, 0, 0, 0);
+    if (said[k]++ < 4) nx2_log("[time] %s: the system answers %x\n", mode_names[k], r & 0xFFFFFFFF);
+    return r;
+}
+static u64 mode0(void) { return mode_said(0); }
+static u64 mode1(void) { return mode_said(1); }
+static u64 mode2(void) { return mode_said(2); }
+
 // (gl2.c asks, for a game whose graphics are its own SDK's)
 void *nx2_nvn_watch(const char *name) {
+    if (!strcmp(name, REFRESH_NAME) && nx2_symbol(name)) return (void *)refresh_said;
+    if (!strcmp(name, mode_names[0]) && nx2_symbol(name)) return (void *)mode0;
+    if (!strcmp(name, mode_names[1]) && nx2_symbol(name)) return (void *)mode1;
+    if (!strcmp(name, mode_names[2]) && nx2_symbol(name)) return (void *)mode2;
     if (strcmp(name, "nvnBootstrapLoader")) return NULL;
-    FILE *f = fopen(NX2_DIR "nogpu", "rb");
+    FILE *f = fopen(nx2_at("nogpu"), "rb");
     // (the file says which: "submit", "present", or anything else for both)
     if (f) {
         char what[16] = {0};

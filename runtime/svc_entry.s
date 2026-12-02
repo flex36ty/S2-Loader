@@ -91,6 +91,96 @@ nx2_svc_entry:
     add sp, sp, #176
     ret
 
+    // These probes run between guest instructions, including the first
+    // instructions of new threads. Preserve all guest state used by the
+    // original instruction or by code that follows it.
+    .section .text.nx2_probe_entry, "ax", %progbits
+    .balign 4
+    .global nx2_probe_entry
+    .type nx2_probe_entry, %function
+nx2_probe_entry:
+    sub sp, sp, #800
+    stp x0, x1, [sp, #0]
+    stp x2, x3, [sp, #16]
+    stp x4, x5, [sp, #32]
+    stp x6, x7, [sp, #48]
+    stp x8, x9, [sp, #64]
+    stp x10, x11, [sp, #80]
+    stp x12, x13, [sp, #96]
+    stp x14, x15, [sp, #112]
+    str x17, [sp, #136]
+    stp x18, x19, [sp, #144]
+    stp x20, x21, [sp, #160]
+    stp x22, x23, [sp, #176]
+    stp x24, x25, [sp, #192]
+    stp x26, x27, [sp, #208]
+    stp x28, x29, [sp, #224]
+    // The thunk saved the original x16 and LR above this frame.
+    ldr x9, [sp, #800]
+    str x9, [sp, #128]
+    ldr x9, [sp, #808]
+    add x10, sp, #816
+    stp x9, x10, [sp, #240]
+    mrs x9, nzcv
+    stp x30, x9, [sp, #256]
+    mrs x9, fpcr
+    mrs x10, fpsr
+    stp x9, x10, [sp, #272]
+    stp q0, q1, [sp, #288]
+    stp q2, q3, [sp, #320]
+    stp q4, q5, [sp, #352]
+    stp q6, q7, [sp, #384]
+    stp q8, q9, [sp, #416]
+    stp q10, q11, [sp, #448]
+    stp q12, q13, [sp, #480]
+    stp q14, q15, [sp, #512]
+    stp q16, q17, [sp, #544]
+    stp q18, q19, [sp, #576]
+    stp q20, q21, [sp, #608]
+    stp q22, q23, [sp, #640]
+    stp q24, q25, [sp, #672]
+    stp q26, q27, [sp, #704]
+    stp q28, q29, [sp, #736]
+    stp q30, q31, [sp, #768]
+    mov x0, sp
+    mov w1, w16
+    OWN_STACK nx2_probe_log
+    ldp q0, q1, [sp, #288]
+    ldp q2, q3, [sp, #320]
+    ldp q4, q5, [sp, #352]
+    ldp q6, q7, [sp, #384]
+    ldp q8, q9, [sp, #416]
+    ldp q10, q11, [sp, #448]
+    ldp q12, q13, [sp, #480]
+    ldp q14, q15, [sp, #512]
+    ldp q16, q17, [sp, #544]
+    ldp q18, q19, [sp, #576]
+    ldp q20, q21, [sp, #608]
+    ldp q22, q23, [sp, #640]
+    ldp q24, q25, [sp, #672]
+    ldp q26, q27, [sp, #704]
+    ldp q28, q29, [sp, #736]
+    ldp q30, q31, [sp, #768]
+    ldp x9, x10, [sp, #272]
+    msr fpcr, x9
+    msr fpsr, x10
+    ldp x30, x9, [sp, #256]
+    msr nzcv, x9
+    ldp x0, x1, [sp, #0]
+    ldp x2, x3, [sp, #16]
+    ldp x4, x5, [sp, #32]
+    ldp x6, x7, [sp, #48]
+    ldp x8, x9, [sp, #64]
+    ldp x10, x11, [sp, #80]
+    ldp x12, x13, [sp, #96]
+    ldp x14, x15, [sp, #112]
+    ldr x17, [sp, #136]
+    ldr x18, [sp, #144]
+    add sp, sp, #800
+    ret
+
+    .section .text.nx2_svc_entry, "ax", %progbits
+
 // the real calls, one for each number: 8 bytes each
     .balign 8
     .global nx2_svc_stubs
@@ -187,6 +277,8 @@ nx2_host_call:
     stp q2, q3, [sp, #128]
     stp q4, q5, [sp, #160]
     stp q6, q7, [sp, #192]
+    mov w0, w21
+    ldr x1, [x29, #8]
     bl nx2_thread_handle
     mov w22, w0
     ldp x0, x1, [sp, #0]
@@ -228,7 +320,10 @@ nx2_host_call:
     cbz w22, 3f
     str w22, [x20, #0xe4]
 3:
-    blr x19
+    // (when the call began, kept where the function's address was: nx2_host_took is told how long it took, gl2.c)
+    mov x9, x19
+    mrs x19, cntpct_el0
+    blr x9
     add x11, sp, #64
     mov x13, #0
 2:
@@ -237,6 +332,19 @@ nx2_host_call:
     add x13, x13, #8
     cmp x13, #0x100
     b.ne 2b
+    mrs x9, cntpct_el0
+    sub x9, x9, x19
+    sub sp, sp, #64
+    stp x0, x1, [sp, #0]
+    stp q0, q1, [sp, #16]
+    str x8, [sp, #48]
+    mov w0, w21
+    mov x1, x9
+    bl nx2_host_took
+    ldr x8, [sp, #48]
+    ldp q0, q1, [sp, #16]
+    ldp x0, x1, [sp, #0]
+    add sp, sp, #64
     add sp, sp, #320
     ldp x21, x22, [sp, #32]
     ldp x19, x20, [sp, #16]

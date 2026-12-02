@@ -150,21 +150,21 @@ class Ftp:
         host, _, port = where.partition(':')
         self.ftp = ftplib.FTP()
         try:
-            self.ftp.connect(host, int(port or 5000), timeout=60)
+            self.ftp.connect(host, int(port or 1337), timeout=60)
             self.ftp.login()
-        except (OSError, ftplib.all_errors) as e:
+        except (*ftplib.all_errors, OSError) as e:
             sys.exit(f'No FTP server answers at {where} ({e}). Is it open on the console?')
 
     def mkdir(self, d):
         try:
             self.ftp.mkd(d)
-        except ftplib.all_errors:
+        except (*ftplib.all_errors, OSError):
             pass
 
     def listing(self, d):
         try:
             return [os.path.basename(x) for x in self.ftp.nlst(d)]
-        except ftplib.all_errors:
+        except (*ftplib.all_errors, OSError):
             return []
 
     def remove(self, path):
@@ -190,7 +190,7 @@ class Ftp:
         conn.close()
         try:
             self.ftp.voidresp()
-        except ftplib.all_errors:
+        except (*ftplib.all_errors, OSError):
             pass
         return bytes(got[:n])
 

@@ -267,7 +267,7 @@ def is_switch2(main):
     return first == 1
 
 
-def port(path, out, updates=()):
+def port(path, out, updates=(), exefs_too=True):
     """What a port is built from, written under <out> as tools/nsp.py leaves a Switch game's: exefs/ (the program's modules),
     info.json (its name, maker, version and icon, and that it is a Switch 2 game: where its dump is, and its updates') and icon.jpg.
     Its files are not written here: tools/install.py makes their image from the dump as it sends it."""
@@ -285,12 +285,14 @@ def port(path, out, updates=()):
         raise SystemExit('The program can\'t be used as it is:\n  ' + '\n  '.join(wrong))
     if not is_switch2(modules['main']):
         raise SystemExit(f'{path}: its program is a Switch game\'s, which this doesn\'t take: a Switch game is taken from its NSP (nx-relink is the tool for those)')
-    os.makedirs(os.path.join(out, 'exefs'), exist_ok=True)
-    for old in os.listdir(os.path.join(out, 'exefs')):
-        os.remove(os.path.join(out, 'exefs', old))
-    for name, data in modules.items():
-        with open(os.path.join(out, 'exefs', name), 'wb') as o:
-            o.write(data)
+    os.makedirs(out, exist_ok=True)
+    if exefs_too:
+        os.makedirs(os.path.join(out, 'exefs'), exist_ok=True)
+        for old in os.listdir(os.path.join(out, 'exefs')):
+            os.remove(os.path.join(out, 'exefs', old))
+        for name, data in modules.items():
+            with open(os.path.join(out, 'exefs', name), 'wb') as o:
+                o.write(data)
     facts = dump.facts()
     count = len(dump.files(print))
     # a Switch 2 game: its port is for a Switch 2 alone, has the game's own SDK drive the display and the graphics, and is given
@@ -329,7 +331,10 @@ def image_of(info, say=None):
 
 
 def main():
-    args = sys.argv[1:]
+    args = [a for a in sys.argv[1:]]
+    only = '--port-only' in args
+    if only:
+        args.remove('--port-only')
     updates = []
     while '--update' in args:
         i = args.index('--update')
@@ -341,7 +346,7 @@ def main():
     if len(args) < 2 or args[0] not in ('info', 'port', 'romfs') or (args[0] != 'info' and len(args) < 3):
         sys.exit(__doc__)
     if args[0] == 'port':
-        return port(args[1], args[2], updates)
+        return port(args[1], args[2], updates, exefs_too=not only)
     dump = Dump(args[1], updates)
     if args[0] == 'info':
         for line in dump.said():
