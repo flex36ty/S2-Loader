@@ -11,6 +11,10 @@ A homebrew app for the **Nintendo Switch 2** that runs Switch and Switch 2 games
 
 S2 Loader comes with **no games and no keys**. You need games and keys dumped from your own console and cartridges.
 
+| Switch 2 games | Switch games |
+|---|---|
+| ![S2 Loader's list of Switch 2 games](docs/screenshots/switch2-games.jpg) | ![S2 Loader's list of Switch games](docs/screenshots/switch-games.jpg) |
+
 ---
 
 ## Install
